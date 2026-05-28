@@ -1,0 +1,45 @@
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+model InterviewQuestion {
+  id            String   @id @default(uuid())
+  questionText  String
+  audioPath     String?
+  transcript    String?
+  status        String   @default("PENDING") // PENDING, PROCESSING, COMPLETED, FAILED
+  accuracyScore Float? // Điểm chính xác từ RAG + LLM (0-100)
+  feedback      String? // Nhận xét chi tiết nội dung
+  createdAt     DateTime @default(now())
+
+  // Quan hệ phân tích giọng nói
+  voiceAnalysis VoiceAnalysis?
+}
+
+model VoiceAnalysis {
+  id              String            @id @default(uuid())
+  questionId      String            @unique
+  question        InterviewQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  confidenceScore Float // Điểm tự tin tổng hợp (0-100)
+  speechRate      Float // Tốc độ nói (syllables / second)
+  pauseCount      Int // Số lượng khoảng nghỉ dài
+  fillerWordCount Int // Số lượng từ vô nghĩa à, ừ, thì
+  pitchMean       Float // Cao độ trung bình (Hz)
+  pitchStd        Float // Độ lệch chuẩn cao độ (biến thiên tone giọng)
+  createdAt       DateTime          @default(now())
+}
+
+// Bảng chứa dữ liệu PDF nạp sẵn làm tài liệu tham chiếu cho RAG
+model ReferenceDocument {
+  id        String                       @id @default(uuid())
+  title     String
+  content   String                       @db.Text
+  embedding Unsupported("vector(1536)")? // Vector 1536 chiều từ OpenAI Embeddings
+  createdAt DateTime                     @default(now())
+}
